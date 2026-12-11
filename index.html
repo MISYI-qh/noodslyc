@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>noodslyc — satu jawaban, sumbernya jelas</title>
+<meta name="description" content="noodslyc mencari ke sumber terbuka, menggabungkan hasilnya jadi satu jawaban, dan selalu menyertakan sumbernya.">
+<link rel="canonical" href="https://noodslyc.my.id/">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<meta property="og:title" content="noodslyc">
+<meta property="og:description" content="Satu jawaban, sumbernya jelas.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://noodslyc.my.id/">
+<meta property="og:image" content="https://noodslyc.my.id/assets/og.jpg">
+<meta name="theme-color" content="#FCF7F1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --krem: #FCF7F1;
+    --oranye: #FF6B3D;
+    --oranye-tua: #F4472A;
+    --oranye-muda: #FFE3D6;
+    --biru: #0B2545;
+    --biru-pudar: #4A5D78;
+    --garis: 3px;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    background: var(--krem);
+    color: var(--biru);
+    font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 20px 48px; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+  header img { width: 44px; height: 44px; border-radius: 12px; display: block; }
+  header span { font-weight: 800; font-size: 26px; letter-spacing: -0.5px; }
+
+  .hero { padding: 36px 0 24px; }
+  .hero h1 { font-size: clamp(34px, 8vw, 52px); line-height: 1.08; margin: 0 0 12px; font-weight: 800; letter-spacing: -1px; }
+  .hero p { margin: 0; color: var(--biru-pudar); max-width: 46ch; }
+  body.sudah-cari .hero { display: none; }
+
+  .cari {
+    display: flex; align-items: center; gap: 8px;
+    border: var(--garis) solid var(--biru);
+    border-radius: 999px;
+    background: #fff;
+    padding: 6px 6px 6px 22px;
+    margin: 8px 0 14px;
+  }
+  .cari:focus-within { outline: 3px solid var(--oranye); outline-offset: 3px; }
+  .cari input {
+    flex: 1; min-width: 0; border: 0; background: transparent;
+    font: inherit; color: var(--biru); padding: 10px 0;
+  }
+  .cari input:focus { outline: none; }
+  .cari input::placeholder { color: #8895A8; }
+  .cari button {
+    border: 0; cursor: pointer; font: inherit; font-weight: 800;
+    background: var(--oranye); color: #fff;
+    border-radius: 999px; padding: 12px 22px; min-height: 48px;
+  }
+  .cari button:hover { background: var(--oranye-tua); }
+  .cari button:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
+  .cari button:disabled { opacity: .6; cursor: progress; }
+
+  .contoh { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+  .contoh button {
+    font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+    background: var(--oranye-muda); color: var(--biru);
+    border: 0; border-radius: 999px; padding: 8px 16px;
+  }
+  .contoh button:hover { background: #FFD3BF; }
+  .contoh button:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
+  body.sudah-cari .contoh { display: none; }
+
+  #hasil { margin-top: 20px; }
+  .status { color: var(--biru-pudar); font-weight: 600; }
+  .status .titik::after { content: ''; animation: titik 1.2s steps(4, end) infinite; }
+  @keyframes titik { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+  .jawaban {
+    border: var(--garis) solid var(--biru);
+    border-radius: var(--radius);
+    background: #fff;
+    padding: 20px 22px;
+  }
+  .jawaban h2 { font-size: 15px; margin: 0 0 10px; font-weight: 700; color: var(--biru-pudar); }
+  .jawaban p { margin: 0 0 14px; max-width: 62ch; }
+  .jawaban p:last-child { margin-bottom: 0; }
+  .jawaban sup a {
+    color: var(--oranye-tua); font-weight: 800; text-decoration: none;
+    padding: 0 2px;
+  }
+  .jawaban sup a:hover { text-decoration: underline; }
+
+  .sumber { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .sumber li a {
+    display: flex; gap: 12px; align-items: flex-start;
+    border: 2px solid var(--biru); border-radius: 16px;
+    padding: 12px 14px; text-decoration: none; color: inherit; background: var(--krem);
+  }
+  .sumber li a:hover { background: var(--oranye-muda); }
+  .sumber li a:focus-visible { outline: 3px solid var(--oranye); outline-offset: 2px; }
+  .sumber .no {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--oranye); color: #fff; font-weight: 800; font-size: 15px;
+    display: grid; place-items: center;
+  }
+  .sumber .judul { font-weight: 700; line-height: 1.3; }
+  .sumber .asal { font-size: 15px; color: var(--biru-pudar); }
+
+  .info { margin-top: 14px; font-size: 15px; color: var(--biru-pudar); }
+  .galat { border: var(--garis) solid var(--oranye-tua); border-radius: var(--radius); padding: 16px 20px; background: #fff; }
+  .galat strong { display: block; }
+
+  footer { margin-top: 48px; font-size: 14px; color: var(--biru-pudar); }
+  footer a { color: inherit; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status .titik::after { animation: none; content: '...'; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/assets/favicon.png" alt="" width="44" height="44">
+    <span>noodslyc</span>
+  </header>
+
+  <section class="hero">
+    <h1>Tanya apa saja.<br>Jawabannya satu, sumbernya jelas.</h1>
+    <p>noodslyc mencari ke sumber terbuka, menggabungkan hasilnya, dan menunjukkan dari mana tiap bagian jawaban berasal.</p>
+  </section>
+
+  <form class="cari" id="form" role="search">
+    <input id="q" name="q" type="search" maxlength="200" autocomplete="off" enterkeyhint="search"
+           placeholder="Tulis pertanyaanmu" aria-label="Pertanyaan">
+    <button type="submit" id="tombol">Cari</button>
+  </form>
+
+  <ul class="contoh" id="contoh">
+    <li><button type="button">Apa itu fotosintesis</button></li>
+    <li><button type="button">Siapa Kartini</button></li>
+    <li><button type="button">Candi Borobudur</button></li>
+  </ul>
+
+  <main id="hasil" aria-live="polite"></main>
+
+  <footer>
+    <p>Sumber saat ini: Wikipedia (teks berlisensi CC BY-SA 4.0). Versi awal, sumber lain menyusul.
+    · <a href="https://github.com/MISYI-qh/noodslyc" rel="noopener">Kode di GitHub</a></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('form');
+  var input = document.getElementById('q');
+  var tombol = document.getElementById('tombol');
+  var hasil = document.getElementById('hasil');
+  var contoh = document.getElementById('contoh');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function paragrafDenganRujukan(teks) {
+    var p = el('p');
+    var bagian = teks.split(/\[(\d+)\]/);
+    for (var i = 0; i < bagian.length; i++) {
+      if (i % 2 === 0) {
+        if (bagian[i]) p.appendChild(document.createTextNode(bagian[i]));
+      } else {
+        var sup = el('sup');
+        var a = el('a', null, '[' + bagian[i] + ']');
+        a.href = '#sumber-' + bagian[i];
+        a.setAttribute('aria-label', 'Lihat sumber ' + bagian[i]);
+        sup.appendChild(a);
+        p.appendChild(sup);
+      }
+    }
+    return p;
+  }
+
+  function tampilkanStatus() {
+    hasil.textContent = '';
+    var s = el('p', 'status');
+    s.appendChild(document.createTextNode('Lagi mencari di Wikipedia'));
+    s.appendChild(el('span', 'titik'));
+    hasil.appendChild(s);
+  }
+
+  function tampilkanGalat(pesan) {
+    hasil.textContent = '';
+    var g = el('div', 'galat');
+    g.appendChild(el('strong', null, 'Pencarian belum berhasil'));
+    g.appendChild(el('span', null, pesan));
+    hasil.appendChild(g);
+  }
+
+  function tampilkanHasil(d) {
+    hasil.textContent = '';
+    if (!d.found) {
+      tampilkanGalat(d.message || 'Belum ada jawaban untuk ini.');
+      return;
+    }
+    var kotak = el('section', 'jawaban');
+    kotak.appendChild(el('h2', null, 'Jawaban'));
+    d.answer.split(/\n\n/).forEach(function (t) { kotak.appendChild(paragrafDenganRujukan(t)); });
+    hasil.appendChild(kotak);
+
+    var daftar = el('ol', 'sumber');
+    d.sources.forEach(function (s, i) {
+      var li = el('li');
+      li.id = 'sumber-' + (i + 1);
+      var a = el('a');
+      a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.appendChild(el('span', 'no', String(i + 1)));
+      var isi = el('span');
+      isi.appendChild(el('span', 'judul', s.title));
+      isi.appendChild(document.createElement('br'));
+      isi.appendChild(el('span', 'asal', s.host));
+      a.appendChild(isi);
+      li.appendChild(a);
+      daftar.appendChild(li);
+    });
+    hasil.appendChild(daftar);
+
+    var detik = (d.ms / 1000).toFixed(1).replace('.', ',');
+    var info = 'Dicari dari ' + d.engines.join(', ') + ' dalam ' + detik + ' detik' + (d.cached ? ' (dari simpanan)' : '');
+    hasil.appendChild(el('p', 'info', info));
+  }
+
+  function cari(q) {
+    q = q.trim();
+    if (!q) { input.focus(); return; }
+    document.body.classList.add('sudah-cari');
+    input.value = q;
+    tombol.disabled = true;
+    tampilkanStatus();
+    fetch('/api/cari?q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) tampilkanGalat(x.j.error || 'Terjadi kesalahan. Coba lagi.');
+        else tampilkanHasil(x.j);
+      })
+      .catch(function () { tampilkanGalat('Tidak bisa terhubung. Periksa koneksimu lalu coba lagi.'); })
+      .then(function () { tombol.disabled = false; });
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); cari(input.value); });
+  contoh.addEventListener('click', function (e) {
+    if (e.target.tagName === 'BUTTON') cari(e.target.textContent);
+  });
+})();
+</script>
+</body>
+</html>

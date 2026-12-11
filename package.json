@@ -1,0 +1,7 @@
+{
+  "name": "noodslyc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mesin pencari yang menggabungkan hasil dari sumber terbuka jadi satu jawaban, lengkap dengan sumbernya.",
+  "engines": { "node": ">=18" }
+}
