@@ -24,7 +24,7 @@ Jawaban masih ekstraktif (diambil langsung dari teks sumber, tidak dikarang). Pe
 
 ## Struktur
 
-- `index.html` — tampilan
+- `index.html` — tampilan chat (hanya teks) dengan riwayat di perangkat
 - `api/cari.js` — fungsi pencarian (Vercel Serverless Function)
 - `assets/` — logo dan ikon
 
