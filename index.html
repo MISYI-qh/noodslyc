@@ -216,36 +216,28 @@
         <label><input type="radio" name="mesin" value="noodslyc"><span>noodslyc<small>Satu jawaban dengan sumber, dari Wikipedia</small></span></label>
         <label><input type="radio" name="mesin" value="google"><span>Google<small>Dibuka di tab baru</small></span></label>
         <label><input type="radio" name="mesin" value="ddg"><span>DuckDuckGo<small>Dibuka di tab baru</small></span></label>
-        <label><input type="radio" name="mesin" value="brave"><span>Brave Search<small>Dibuka di tab baru (untuk hasil di noodslyc, pakai kunci Brave di bawah)</small></span></label>
+        <label><input type="radio" name="mesin" value="brave"><span>Brave Search<small>Dibuka di tab baru (untuk hasil di dalam noodslyc, isi kuncinya di bagian bawah)</small></span></label>
         <label><input type="radio" name="mesin" value="bing"><span>Bing<small>Dibuka di tab baru</small></span></label>
       </div>
     </section>
 
     <section class="blok">
       <h3>Sumber terbuka</h3>
-      <p class="bantu">Wikipedia selalu dicari. Stack Overflow dan Hacker News dipakai otomatis untuk pertanyaan seputar pemrograman dan teknologi, OpenAlex untuk pertanyaan seputar penelitian. Matikan yang tidak kamu mau.</p>
+      <p class="bantu">Wikipedia dan Marginalia dicari untuk semua pertanyaan. Sumber lain dipilih otomatis sesuai topik: pemrograman, teknologi, penelitian, kesehatan, buku, atau paket. Matikan yang tidak kamu mau.</p>
       <div class="pilih" id="pilihSumber">
         <label><input type="checkbox" data-sumber="wiki"><span>Wikipedia<small>Pengetahuan umum</small></span></label>
+        <label><input type="checkbox" data-sumber="mg"><span>Marginalia<small>Web kecil dan independen (kunci publik bersama, sering terkena batas)</small></span></label>
         <label><input type="checkbox" data-sumber="so"><span>Stack Overflow<small>Tanya-jawab pemrograman (teks CC BY-SA)</small></span></label>
         <label><input type="checkbox" data-sumber="hn"><span>Hacker News<small>Diskusi teknologi</small></span></label>
         <label><input type="checkbox" data-sumber="oa"><span>OpenAlex<small>Makalah ilmiah</small></span></label>
+        <label><input type="checkbox" data-sumber="ax"><span>arXiv<small>Makalah sains dan teknologi</small></span></label>
+        <label><input type="checkbox" data-sumber="pm"><span>Europe PMC<small>Makalah kesehatan (informasi umum, bukan nasihat medis)</small></span></label>
+        <label><input type="checkbox" data-sumber="ol"><span>Open Library<small>Informasi buku</small></span></label>
+        <label><input type="checkbox" data-sumber="npm"><span>npm<small>Paket JavaScript</small></span></label>
       </div>
     </section>
 
-    <section class="blok">
-      <h3>Brave Search (kunci sendiri)</h3>
-      <p class="bantu">Isi kunci Brave Search API milikmu supaya hasil pencarian web Brave tampil langsung di noodslyc. Brave memberi kredit gratis sekitar $5 per bulan (sekitar 1.000 pencarian), perlu kartu, dan setahuku tidak ada batas biaya otomatis, jadi pasang batas biaya di dashboard Brave. Kunci disimpan di perangkat ini dan dikirim lewat server noodslyc hanya untuk meneruskan pencarian; tidak disimpan atau dicatat.</p>
-      <div class="isian">
-        <label for="braveKunci">Kunci Brave</label>
-        <input type="password" id="braveKunci" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </div>
-      <label class="centang"><input type="checkbox" id="bravePakai" checked><span>Tampilkan hasil Brave di jawaban</span></label>
-      <div class="aksi">
-        <button type="button" class="tombol utama" id="braveSimpan">Simpan</button>
-        <button type="button" class="tombol" id="braveHapus">Hapus kunci</button>
-      </div>
-      <p class="pesan-set" id="pesanBrave" role="status"></p>
-    </section>
+    <div id="blokMesin"></div>
 
     <section class="blok">
       <h3>API AI sendiri (opsional)</h3>
@@ -321,7 +313,8 @@
   var KUNCI_SET = 'noodslyc:pengaturan:v1';
   var state = { chats: [], aktif: null };
   var set = { mesin: 'noodslyc', ai: { provider: 'openai', base: '', model: '', key: '', pakai: true, nama: '', gaya: '', instruksi: '' },
-    sumber: { wiki: true, so: true, hn: true, oa: true }, brave: { key: '', pakai: true } };
+    sumber: { wiki: true, mg: true, so: true, hn: true, oa: true, ax: true, pm: true, ol: true, npm: true },
+    mesinKu: { brave: { key: '', pakai: true }, tavily: { key: '', pakai: true }, serper: { key: '', pakai: true }, searxng: { url: '', pakai: true } } };
   var MESIN = {
     google: { nama: 'Google', url: 'https://www.google.com/search?q=' },
     ddg: { nama: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
@@ -343,7 +336,8 @@
         if (x && x.mesin) set.mesin = x.mesin;
         if (x && x.ai) for (var k in x.ai) set.ai[k] = x.ai[k];
         if (x && x.sumber) for (var k2 in x.sumber) set.sumber[k2] = !!x.sumber[k2];
-        if (x && x.brave) for (var k3 in x.brave) set.brave[k3] = x.brave[k3];
+        if (x && x.mesinKu) for (var k3 in x.mesinKu) { if (set.mesinKu[k3]) for (var k4 in x.mesinKu[k3]) set.mesinKu[k3][k4] = x.mesinKu[k3][k4]; }
+        if (x && x.brave && x.brave.key && !set.mesinKu.brave.key) set.mesinKu.brave = { key: x.brave.key, pakai: x.brave.pakai !== false };
       }
     } catch (e) {}
   }
@@ -583,22 +577,26 @@
 
     var t0 = Date.now();
     var daftarSumber = Object.keys(set.sumber).filter(function (k) { return set.sumber[k]; }).join(',') || 'wiki';
-    var pakaiBrave = !!(set.brave.key && set.brave.pakai);
-    teksStatus.nodeValue = pakaiBrave ? 'Lagi mencari di sumber terbuka dan Brave' : 'Lagi mencari';
-    Promise.all([
-      ambilJson('/api/cari?q=' + encodeURIComponent(teks) + '&s=' + encodeURIComponent(daftarSumber)),
-      pakaiBrave ? ambilJson('/api/brave?q=' + encodeURIComponent(teks), { headers: { 'x-brave-key': set.brave.key } }) : Promise.resolve(null)
-    ]).then(function (h) {
-      var c = h[0], br = h[1], sumber = [], mesin = [], catatan = [], cached = false;
-      if (c.ok && c.j.found) { sumber = c.j.sources.slice(); mesin = c.j.engines.slice(); cached = !!c.j.cached; }
+    var aktif = mesinAktif();
+    teksStatus.nodeValue = aktif.length ? 'Lagi mencari di sumber terbuka dan mesin pilihanmu' : 'Lagi mencari';
+    var kerja = [ambilJson('/api/cari?q=' + encodeURIComponent(teks) + '&s=' + encodeURIComponent(daftarSumber))];
+    aktif.forEach(function (m) {
+      var h = {};
+      if (m.jenis === 'url') h['x-mesin-url'] = set.mesinKu[m.id].url; else h['x-mesin-key'] = set.mesinKu[m.id].key;
+      kerja.push(ambilJson('/api/mesin?p=' + m.id + '&q=' + encodeURIComponent(teks), { headers: h }));
+    });
+    Promise.all(kerja).then(function (h) {
+      var c = h[0], sumber = [], mesin = [], catatan = [], cached = false, tambahan = [];
+      if (c.ok && c.j.found) { sumber = c.j.sources.slice(0, 7); mesin = c.j.engines.slice(); cached = !!c.j.cached; (c.j.notes || []).forEach(function (n) { catatan.push(n); }); }
       else if (!c.ok) catatan.push(c.j.error || 'Pencarian sumber terbuka gagal');
-      if (br) {
-        if (br.ok && br.j.results && br.j.results.length) { sumber = sumber.concat(br.j.results.slice(0, 4)); mesin.push('Brave Search'); }
-        else if (!br.ok) catatan.push('Brave: ' + (br.j.error || 'gagal'));
+      for (var i = 1; i < h.length; i++) {
+        var br = h[i], m = aktif[i - 1];
+        if (br.ok && br.j.results && br.j.results.length) { tambahan = tambahan.concat(br.j.results.slice(0, 3)); mesin.push(m.nama.split(' (')[0]); }
+        else if (!br.ok) catatan.push(m.nama.split(' (')[0] + ': ' + (br.j.error || 'gagal'));
       }
-      sumber = sumber.slice(0, 10);
+      sumber = sumber.concat(tambahan).slice(0, 12);
       if (!sumber.length) {
-        if (!c.ok && !(br && br.ok)) return selesai({ ok: false, judul: 'Pencarian belum berhasil', text: (c.j && c.j.error) || 'Terjadi kesalahan. Coba lagi.' });
+        if (!c.ok && !tambahan.length) return selesai({ ok: false, judul: 'Pencarian belum berhasil', text: (c.j && c.j.error) || 'Terjadi kesalahan. Coba lagi.' });
         return selesai({ ok: false, judul: 'Belum ada jawaban', text: 'Belum ada jawaban untuk ini di sumber yang tersedia. Coba kata kunci lain.' });
       }
       var detik = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
@@ -636,7 +634,7 @@
     for (var i = 0; i < rs.length; i++) rs[i].checked = (rs[i].value === set.mesin);
     $('aiPenyedia').value = set.ai.provider; $('aiBase').value = set.ai.base || '';
     $('aiModel').value = set.ai.model || ''; $('aiNama').value = set.ai.nama || ''; $('aiGaya').value = set.ai.gaya || ''; $('aiInstruksi').value = set.ai.instruksi || '';
-    $('braveKunci').value = set.brave.key || ''; $('bravePakai').checked = set.brave.pakai !== false;
+    isiMesin();
     var cs = document.querySelectorAll('#pilihSumber input');
     for (var j = 0; j < cs.length; j++) cs[j].checked = !!set.sumber[cs[j].getAttribute('data-sumber')]; $('aiKunci').value = set.ai.key || ''; $('aiPakai').checked = set.ai.pakai !== false;
     aturBase(); $('pesanAi').textContent = '';
@@ -672,15 +670,58 @@
     if (!Object.keys(set.sumber).some(function (x) { return set.sumber[x]; })) { set.sumber.wiki = true; isiPengaturan(); }
     simpanSet();
   });
-  $('braveSimpan').addEventListener('click', function () {
-    var k = $('braveKunci').value.trim();
-    set.brave = { key: k, pakai: $('bravePakai').checked };
-    var ok = simpanSet();
-    $('pesanBrave').textContent = !ok ? 'Tidak bisa menyimpan di browser ini.' : k ? 'Tersimpan. Hasil Brave akan ikut tampil di jawaban.' : 'Kunci kosong, Brave tidak dipakai.';
-  });
-  $('braveHapus').addEventListener('click', function () {
-    set.brave = { key: '', pakai: true }; simpanSet(); isiPengaturan(); $('pesanBrave').textContent = 'Kunci dihapus dari perangkat ini.';
-  });
+  /* ---------- mesin pencari milik pengguna ---------- */
+  var KUNCI_TAIL = ' Kunci disimpan di perangkat ini dan dikirim lewat server noodslyc hanya untuk meneruskan pencarian; tidak disimpan atau dicatat.';
+  var MESIN_KU = [
+    { id: 'brave', nama: 'Brave Search', jenis: 'kunci', label: 'Kunci Brave',
+      bantu: 'Isi kunci Brave Search API milikmu supaya hasil web Brave tampil di noodslyc. Brave memberi kredit gratis sekitar $5 per bulan (sekitar 1.000 pencarian), perlu kartu, dan setahuku tidak ada batas biaya otomatis, jadi pasang batas biaya di dashboard Brave.' + KUNCI_TAIL },
+    { id: 'tavily', nama: 'Tavily', jenis: 'kunci', label: 'Kunci Tavily',
+      bantu: 'Tavily memberi sekitar 1.000 kredit gratis per bulan tanpa kartu (satu pencarian dasar memakai satu kredit). Cek halaman harga Tavily untuk angka terbarunya.' + KUNCI_TAIL },
+    { id: 'serper', nama: 'Serper (hasil Google)', jenis: 'kunci', label: 'Kunci Serper',
+      bantu: 'Serper menjual hasil Google lewat API; setahuku ada 2.500 pencarian gratis sekali saat daftar, tanpa kartu. Pengambilan hasil Google dilakukan oleh Serper, bukan noodslyc, dan mengikuti aturan mereka serta Google.' + KUNCI_TAIL },
+    { id: 'searxng', nama: 'SearXNG (instance milikmu)', jenis: 'url', label: 'Alamat instance',
+      bantu: 'Isi alamat instance SearXNG milikmu, misalnya https://cari.contoh.com. Instance harus bisa diakses dari internet dan format JSON diaktifkan di settings.yml (search.formats: html, json). noodslyc tidak menyediakan instance dan tidak memakai instance orang lain. SearXNG mengambil hasil dari mesin pencari lain, jadi kepatuhan pada aturan mesin-mesin itu menjadi tanggung jawab pemilik instance. Alamatnya dikirim lewat server noodslyc untuk meneruskan pencarian.' }
+  ];
+  function bangunMesin() {
+    var wadah = $('blokMesin');
+    MESIN_KU.forEach(function (m) {
+      var sec = el('section', 'blok');
+      sec.appendChild(el('h3', null, m.nama + (m.jenis === 'kunci' ? ' (kunci sendiri)' : '')));
+      sec.appendChild(el('p', 'bantu', m.bantu));
+      var isian = el('div', 'isian'), lab = el('label', null, m.label); lab.setAttribute('for', 'mesin-' + m.id);
+      var inp = el('input'); inp.id = 'mesin-' + m.id; inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false;
+      if (m.jenis === 'kunci') inp.type = 'password'; else { inp.type = 'text'; inp.setAttribute('inputmode', 'url'); inp.placeholder = 'https://'; }
+      isian.appendChild(lab); isian.appendChild(inp); sec.appendChild(isian);
+      var cl = el('label', 'centang'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'pakai-' + m.id; cb.checked = true;
+      cl.appendChild(cb); cl.appendChild(el('span', null, 'Tampilkan hasil ' + m.nama.split(' (')[0] + ' di jawaban')); sec.appendChild(cl);
+      var ak = el('div', 'aksi'), sm = el('button', 'tombol utama', 'Simpan'), hp = el('button', 'tombol', m.jenis === 'kunci' ? 'Hapus kunci' : 'Hapus alamat');
+      sm.type = 'button'; hp.type = 'button'; ak.appendChild(sm); ak.appendChild(hp); sec.appendChild(ak);
+      var ps = el('p', 'pesan-set'); ps.id = 'pesan-' + m.id; ps.setAttribute('role', 'status'); sec.appendChild(ps);
+      sm.addEventListener('click', function () {
+        var v = inp.value.trim();
+        set.mesinKu[m.id] = m.jenis === 'kunci' ? { key: v, pakai: cb.checked } : { url: v, pakai: cb.checked };
+        var ok = simpanSet();
+        ps.textContent = !ok ? 'Tidak bisa menyimpan di browser ini.' : v ? 'Tersimpan. Hasil ' + m.nama.split(' (')[0] + ' akan ikut tampil di jawaban.' : 'Kosong, ' + m.nama.split(' (')[0] + ' tidak dipakai.';
+      });
+      hp.addEventListener('click', function () {
+        set.mesinKu[m.id] = m.jenis === 'kunci' ? { key: '', pakai: true } : { url: '', pakai: true };
+        simpanSet(); isiMesin(); ps.textContent = 'Dihapus dari perangkat ini.';
+      });
+      wadah.appendChild(sec);
+    });
+  }
+  function isiMesin() {
+    MESIN_KU.forEach(function (m) {
+      var c = set.mesinKu[m.id] || {};
+      $('mesin-' + m.id).value = (m.jenis === 'kunci' ? c.key : c.url) || '';
+      $('pakai-' + m.id).checked = c.pakai !== false;
+      $('pesan-' + m.id).textContent = '';
+    });
+  }
+  function mesinAktif() {
+    return MESIN_KU.filter(function (m) { var c = set.mesinKu[m.id]; return c && c.pakai !== false && (m.jenis === 'kunci' ? c.key : c.url); });
+  }
+
   tombolRiwayat.addEventListener('click', bukaRiwayat);
   $('tutup').addEventListener('click', tutupRiwayat);
   $('tirai').addEventListener('click', tutupRiwayat);
@@ -695,7 +736,7 @@
     vv.addEventListener('resize', pas); vv.addEventListener('scroll', pas); pas();
   }
 
-  muat(); render();
+  bangunMesin(); muat(); render();
 })();
 </script>
 </body>

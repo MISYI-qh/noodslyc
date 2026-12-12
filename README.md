@@ -6,7 +6,7 @@ Situs: https://noodslyc.my.id
 
 ## Status
 
-Versi awal. Sumber: Wikipedia (selalu), Stack Overflow dan Hacker News (topik pemrograman/teknologi), OpenAlex (penelitian), dan Brave Search (opsional, dengan kunci API milik pengguna).
+Versi awal. Sumber terbuka tanpa kunci: Wikipedia dan Marginalia (selalu), lalu sesuai topik: Stack Overflow, Hacker News, npm, OpenAlex, arXiv, Europe PMC, Open Library. Opsional, milik pengguna sendiri: Brave Search, Tavily, Serper (hasil Google), dan instance SearXNG.
 Jawaban masih ekstraktif (diambil langsung dari teks sumber, tidak dikarang). Perangkum AI menyusul.
 
 ## Cara kerja
@@ -26,7 +26,7 @@ Jawaban masih ekstraktif (diambil langsung dari teks sumber, tidak dikarang). Pe
 
 - `index.html` — tampilan chat (hanya teks), riwayat dan pengaturan disimpan di perangkat (localStorage)
 - `api/cari.js` — pencarian Wikipedia (jawaban + sumber)
-- `api/brave.js` — meneruskan pencarian Brave dengan kunci milik pengguna (kunci tidak disimpan)
+- `api/mesin.js` — meneruskan pencarian ke Brave/Tavily/Serper/SearXNG dengan kunci atau alamat milik pengguna (tidak disimpan)
 - `api/baca.js` — peramban bawaan (mode baca halaman web)
 - `tentang.html`, `privasi.html`, `ketentuan.html` — halaman informasi
 - `assets/` — logo dan ikon

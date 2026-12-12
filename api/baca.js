@@ -2,8 +2,7 @@
 // Mengunduh satu halaman atas permintaan pengguna dan mengambil teks utamanya.
 // Aturan: hanya http/https, tidak boleh ke alamat internal, patuhi robots.txt, batas ukuran dan waktu.
 
-const dns = require('dns').promises;
-const net = require('net');
+const { galat, alamatInternal, cekHost } = require('./_util');
 
 const UA = 'noodslyc/0.1 (+https://noodslyc.my.id; pembaca halaman atas permintaan pengguna)';
 const MAX_BYTES = 1500000;
@@ -12,48 +11,6 @@ const TIMEOUT_MS = 8000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX = 100;
 const cache = new Map();
-
-function galat(kode, pesan) {
-  const e = new Error(pesan || kode);
-  e.kode = kode;
-  return e;
-}
-
-function alamatInternal(ip) {
-  if (net.isIPv4(ip)) {
-    const p = ip.split('.').map(Number);
-    return (
-      p[0] === 0 || p[0] === 10 || p[0] === 127 ||
-      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
-      (p[0] === 169 && p[1] === 254) ||
-      (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-      (p[0] === 192 && p[1] === 168) ||
-      p[0] >= 224
-    );
-  }
-  if (net.isIPv6(ip)) {
-    const l = ip.toLowerCase();
-    return l === '::1' || l === '::' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80') || l.startsWith('::ffff:');
-  }
-  return true;
-}
-
-async function cekHost(host) {
-  const bersih = host.replace(/^\[|\]$/g, '');
-  if (net.isIP(bersih)) {
-    if (alamatInternal(bersih)) throw galat('internal', 'Alamat ini tidak boleh dibuka.');
-    return;
-  }
-  let hasil;
-  try {
-    hasil = await dns.lookup(bersih, { all: true });
-  } catch (e) {
-    throw galat('dns', 'Alamat web tidak ditemukan.');
-  }
-  if (!hasil.length || hasil.some((a) => alamatInternal(a.address))) {
-    throw galat('internal', 'Alamat ini tidak boleh dibuka.');
-  }
-}
 
 async function fetchBatas(url, opsi) {
   const ctrl = new AbortController();

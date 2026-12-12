@@ -8,7 +8,8 @@ const UA = 'noodslyc/0.2 (https://noodslyc.my.id; https://github.com/MISYI-qh/no
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 jam
 const CACHE_MAX = 500;
 const MIN_GAP_MS = 250; // jeda minimum antar permintaan ke situs yang sama
-const MAKS_SUMBER = 6;
+const JEDA_KHUSUS = { 'export.arxiv.org': 3000 }; // arXiv meminta 1 permintaan per 3 detik
+const MAKS_SUMBER = 8;
 
 const cache = new Map();
 const giliran = new Map();
@@ -20,16 +21,19 @@ function terbatas() {
   return e;
 }
 
-async function politeFetch(url) {
+async function politeFetch(url, opsi) {
+  const o = opsi || {};
   const host = new URL(url).host;
   const sekarang = Date.now();
   const giliranKu = Math.max(sekarang, giliran.get(host) || 0);
-  giliran.set(host, giliranKu + MIN_GAP_MS);
+  giliran.set(host, giliranKu + (JEDA_KHUSUS[host] || MIN_GAP_MS));
   if (giliranKu > sekarang) await sleep(giliranKu - sekarang);
-  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } });
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, 'Accept': o.teks ? 'application/atom+xml,text/xml' : 'application/json', ...(o.headers || {}) },
+  });
   if (res.status === 429 || res.status === 503) throw terbatas();
   if (!res.ok && res.status !== 400) throw new Error('Sumber membalas ' + res.status);
-  return res.json();
+  return o.teks ? res.text() : res.json();
 }
 
 /* ---------- sumber ---------- */
@@ -117,23 +121,113 @@ async function openalex(q) {
     }));
 }
 
+async function marginalia(q) {
+  const p = new URLSearchParams({ query: q, count: '5' });
+  const d = await politeFetch('https://api2.marginalia-search.com/search?' + p, { headers: { 'API-Key': 'public' } });
+  return (d.results || [])
+    .filter((r) => r.url && r.title && /^https?:\/\//.test(r.url))
+    .slice(0, 3)
+    .map((r) => {
+      let host = '';
+      try { host = new URL(r.url).hostname; } catch (e) {}
+      const isi = tanpaHtml(r.description || '');
+      return { title: tanpaHtml(r.title), url: r.url, host, via: 'Marginalia', text: isi ? potong(isi, 400) : tanpaHtml(r.title) };
+    });
+}
+
+function ambilTag(blok, tag) {
+  const m = blok.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>', 'i'));
+  return m ? tanpaHtml(m[1]) : '';
+}
+
+async function arxiv(q) {
+  const kata = q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}]/gu, '')).filter((t) => t.length > 2).slice(0, 6);
+  if (!kata.length) return [];
+  const sq = kata.map((t) => 'all:' + t).join('+AND+');
+  const xml = await politeFetch(`https://export.arxiv.org/api/query?search_query=${sq}&start=0&max_results=3&sortBy=relevance`, { teks: true });
+  const hasil = [];
+  const re = /<entry>([\s\S]*?)<\/entry>/gi;
+  let m;
+  while ((m = re.exec(xml)) && hasil.length < 2) {
+    const judul = ambilTag(m[1], 'title');
+    const abs = ambilTag(m[1], 'summary');
+    const id = ambilTag(m[1], 'id');
+    const tahun = (ambilTag(m[1], 'published') || '').slice(0, 4);
+    if (!judul || abs.length < 80 || !/^https?:\/\//.test(id)) continue;
+    hasil.push({ title: judul, url: id.replace(/^http:/, 'https:'), host: 'arxiv.org', via: 'arXiv', text: `${judul}${tahun ? ' (' + tahun + ')' : ''}. ${potong(abs, 500)}` });
+  }
+  return hasil;
+}
+
+async function europepmc(q) {
+  const p = new URLSearchParams({ query: q, format: 'json', resultType: 'core', pageSize: '3' });
+  const d = await politeFetch('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + p);
+  return ((d.resultList && d.resultList.result) || [])
+    .map((r) => ({ r, abs: tanpaHtml(r.abstractText || '') }))
+    .filter((x) => x.r.title && x.r.id && x.r.source && x.abs.length > 80)
+    .slice(0, 2)
+    .map(({ r, abs }) => ({
+      title: tanpaHtml(r.title), url: `https://europepmc.org/article/${r.source}/${r.id}`, host: 'europepmc.org', via: 'Europe PMC',
+      text: `${tanpaHtml(r.title)}${r.pubYear ? ' (' + r.pubYear + (r.journalTitle ? ', ' + r.journalTitle : '') + ')' : ''}. ${potong(abs, 500)}`,
+    }));
+}
+
+async function openlibrary(q) {
+  const p = new URLSearchParams({ q, limit: '3', fields: 'key,title,author_name,first_publish_year,subject' });
+  const d = await politeFetch('https://openlibrary.org/search.json?' + p);
+  return (d.docs || [])
+    .filter((b) => b.title && b.key)
+    .slice(0, 2)
+    .map((b) => ({
+      title: b.title, url: 'https://openlibrary.org' + b.key, host: 'openlibrary.org', via: 'Open Library',
+      text: `${b.title}${b.author_name ? ' oleh ' + b.author_name.slice(0, 3).join(', ') : ''}${b.first_publish_year ? ' (terbit pertama ' + b.first_publish_year + ')' : ''}.` +
+        (b.subject ? ' Subjek: ' + b.subject.slice(0, 5).join(', ') + '.' : ''),
+    }));
+}
+
+async function npmpaket(q) {
+  const p = new URLSearchParams({ text: q, size: '3' });
+  const d = await politeFetch('https://registry.npmjs.org/-/v1/search?' + p);
+  return (d.objects || [])
+    .map((o) => o.package)
+    .filter((k) => k && k.name && k.description)
+    .slice(0, 2)
+    .map((k) => ({
+      title: k.name, url: (k.links && k.links.npm) || 'https://www.npmjs.com/package/' + k.name, host: 'npmjs.com', via: 'npm',
+      text: `${k.name}: ${tanpaHtml(k.description)}${k.version ? ' (versi ' + k.version + ')' : ''}`,
+    }));
+}
+
 /* ---------- pemilihan sumber ---------- */
 
 const KODE = /\b(error|bug|exception|python|javascript|typescript|java|kotlin|swift|rust|golang|css|html|sql|react|node|nodejs|npm|git|github|docker|linux|api|json|regex|function|fungsi|kode|coding|pemrograman|programming|framework|library|compile|android|flutter|database|stack\s?trace)\b/;
 const TEKNO = /\b(ai|llm|startup|teknologi|technology|tech|open source|gpu|machine learning|blockchain)\b/;
 const RISET = /\b(penelitian|riset|jurnal|makalah|paper|papers|study|studies|research|ilmiah|meta-analysis|systematic review)\b/;
 
-const SEMUA = ['wiki', 'so', 'hn', 'oa'];
-const NAMA = { wiki: 'Wikipedia', so: 'Stack Overflow', hn: 'Hacker News', oa: 'OpenAlex' };
+const SAINS = /\b(machine learning|neural|llm|algoritma|algorithm|quantum|kuantum|fisika|physics|matematika|mathematics)\b/;
+const SEHAT = /\b(penyakit|gejala|obat|vaksin|terapi|kanker|diabetes|kesehatan|medis|klinis|disease|symptom|treatment|clinical|therapy|vitamin|infeksi|virus)\b/;
+const BUKU = /\b(buku|novel|penulis|pengarang|book|author|isbn|penerbit)\b/;
+const PAKET = /\b(npm|package|paket|pustaka|library|nodejs|node\.js|react|vue|express)\b/;
+
+const SEMUA = ['wiki', 'mg', 'so', 'hn', 'oa', 'ax', 'pm', 'ol', 'npm'];
+const NAMA = {
+  wiki: 'Wikipedia', mg: 'Marginalia', so: 'Stack Overflow', hn: 'Hacker News', oa: 'OpenAlex',
+  ax: 'arXiv', pm: 'Europe PMC', ol: 'Open Library', npm: 'npm',
+};
 
 function pilihSumber(q, diminta) {
   const kecil = q.toLowerCase();
   const aktif = new Set(diminta);
   const tugas = [];
   if (aktif.has('wiki')) tugas.push(['wiki', wikipedia]);
+  if (aktif.has('mg')) tugas.push(['mg', marginalia]);
   if (aktif.has('so') && KODE.test(kecil)) tugas.push(['so', stackoverflow]);
   if (aktif.has('hn') && (KODE.test(kecil) || TEKNO.test(kecil))) tugas.push(['hn', hackernews]);
   if (aktif.has('oa') && RISET.test(kecil)) tugas.push(['oa', openalex]);
+  if (aktif.has('ax') && (RISET.test(kecil) || SAINS.test(kecil))) tugas.push(['ax', arxiv]);
+  if (aktif.has('pm') && SEHAT.test(kecil)) tugas.push(['pm', europepmc]);
+  if (aktif.has('ol') && BUKU.test(kecil)) tugas.push(['ol', openlibrary]);
+  if (aktif.has('npm') && PAKET.test(kecil)) tugas.push(['npm', npmpaket]);
   if (!tugas.length) tugas.push(['wiki', wikipedia]);
   return tugas;
 }
@@ -208,7 +302,9 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const nilai = { q, answer: susunJawaban(terpilih), sources: terpilih, found: true, engines: mesin };
+  const catatan = [];
+  if (mesin.includes('Europe PMC')) catatan.push('Sumber kesehatan bersifat informasi umum, bukan nasihat medis');
+  const nilai = { q, answer: susunJawaban(terpilih), sources: terpilih, found: true, engines: mesin, notes: catatan };
   ingat(kunci, nilai);
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
   res.status(200).json({ ...nilai, cached: false, ms: Date.now() - mulai });
@@ -216,3 +312,4 @@ module.exports = async function handler(req, res) {
 
 module.exports.pilihSumber = pilihSumber;
 module.exports.susunAbstrak = susunAbstrak;
+module.exports.ambilTag = ambilTag;
