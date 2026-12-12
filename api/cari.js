@@ -49,8 +49,19 @@ async function searchWikipedia(lang, q) {
       title: p.title,
       url: p.fullurl,
       host: `${lang}.wikipedia.org`,
-      text: p.extract.replace(/\s+/g, ' ').trim(),
+      text: bersih(p.extract),
     }));
+}
+
+// Buang aksara yang tidak punya font di kebanyakan HP (Jawa, Bali, Sunda) supaya tidak tampil kotak-kotak.
+function bersih(t) {
+  return t
+    .replace(/[\uA980-\uA9DF\u1B00-\u1B7F\u1B80-\u1BBF]+/g, '')
+    .replace(/\(\s*[,;]\s*/g, '(')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+([,.;:)])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function buildAnswer(sources) {

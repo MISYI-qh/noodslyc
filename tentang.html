@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tentang noodslyc — noodslyc</title>
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://noodslyc.my.id/tentang">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--biru:#1B2A4E;--pudar:#5B6783;--garis:#DDE1EB;--oranye:#F97427;--oranye-tua:#DB5C12}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--biru);font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:18px;line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) 20px calc(48px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;gap:12px;padding:4px 0 12px}
+header img{width:40px;height:40px;display:block}
+header a{color:inherit;text-decoration:none;font-weight:600;font-size:22px;letter-spacing:-.3px}
+h1{font-size:clamp(30px,7vw,40px);line-height:1.15;letter-spacing:-.8px;margin:18px 0 6px;font-weight:600}
+h2{font-size:21px;margin:30px 0 6px;font-weight:600}
+p,li{max-width:64ch}
+.tgl{color:var(--pudar);margin:0 0 8px}
+a{color:var(--oranye-tua)}
+a:focus-visible{outline:3px solid var(--oranye);outline-offset:2px}
+ul{padding-left:22px}
+nav.lain{margin-top:40px;padding-top:16px;border-top:1.5px solid var(--garis);font-size:16px;display:flex;flex-wrap:wrap;gap:6px 18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="/assets/mark.png" alt="" width="40" height="40"><a href="/">noodslyc</a></header>
+<h1>Tentang noodslyc</h1>
+
+<p class="tgl">Dibuat oleh Misyi.</p>
+<p>noodslyc adalah mesin jawaban. Kamu bertanya, noodslyc mencari ke sumber terbuka, menggabungkan hasilnya menjadi satu jawaban, dan menunjukkan dari mana tiap bagian jawaban berasal.</p>
+<h2>Apa yang bisa dilakukan</h2>
+<ul>
+<li><strong>Bertanya:</strong> pertanyaanmu dicari ke Wikipedia (Indonesia, lalu Inggris sebagai cadangan). Jawaban diambil dari teks sumber, bukan dikarang, dan tiap bagian diberi nomor sumber.</li>
+<li><strong>Membaca halaman:</strong> tulis alamat web (misalnya bbc.com) dan noodslyc menampilkan teks utamanya dalam mode baca.</li>
+<li><strong>Rangkuman AI (opsional):</strong> kalau kamu memasukkan API AI milikmu sendiri di Pengaturan, jawaban dan halaman bisa dirangkum olehnya.</li>
+<li><strong>Mesin pencari lain:</strong> di Pengaturan kamu bisa memilih agar pertanyaan dibuka di Google, DuckDuckGo, Brave, atau Bing pada tab baru.</li>
+</ul>
+<h2>Cara noodslyc bekerja</h2>
+<ul>
+<li>Memakai API resmi dan sumber yang membolehkan akses otomatis.</li>
+<li>Tidak menyamar sebagai manusia dan tidak melewati CAPTCHA.</li>
+<li>Mematuhi robots.txt saat membaca halaman, dan memakai User-Agent yang jujur.</li>
+</ul>
+<h2>Status</h2>
+<p>Versi awal dan masih berkembang. Kodenya terbuka di <a href="https://github.com/MISYI-qh/noodslyc" rel="noopener">GitHub</a>. Saran dan laporan masalah bisa dikirim lewat Issues di sana.</p>
+
+<nav class="lain" aria-label="Halaman lain">
+<a href="/">Kembali ke noodslyc</a><a href="/tentang">Tentang</a><a href="/privasi">Kebijakan Privasi</a><a href="/ketentuan">Ketentuan</a><a href="https://github.com/MISYI-qh/noodslyc" rel="noopener">GitHub</a>
+</nav>
+</div>
+</body>
+</html>
