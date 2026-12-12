@@ -42,15 +42,19 @@ nav.lain{margin-top:40px;padding-top:16px;border-top:1.5px solid var(--garis);fo
 </ul>
 <h2>Yang dikirim ke server noodslyc</h2>
 <ul>
-<li><strong>Pertanyaan</strong> yang kamu ketik dikirim ke server noodslyc (di-host di Vercel) lalu diteruskan ke Wikipedia untuk dicari. Hasilnya disimpan sementara di memori server sebagai cache (paling lama sekitar satu jam) dan hilang ketika server dimulai ulang. noodslyc tidak menyimpannya di database.</li>
+<li><strong>Pertanyaan</strong> yang kamu ketik dikirim ke server noodslyc (di-host di Vercel) lalu diteruskan ke Wikipedia untuk dicari. Untuk pertanyaan seputar pemrograman, teknologi, atau penelitian, pertanyaan yang sama juga diteruskan ke Stack Exchange (Stack Overflow), Hacker News (lewat Algolia), dan OpenAlex, sesuai sumber yang kamu aktifkan di Pengaturan. Hasilnya disimpan sementara di memori server sebagai cache (paling lama sekitar satu jam) dan hilang ketika server dimulai ulang. noodslyc tidak menyimpannya di database.</li>
 <li><strong>Alamat web</strong> yang kamu buka di mode baca dikirim ke server noodslyc, yang mengunduh halaman itu atas permintaanmu.</li>
 <li>Seperti layanan web pada umumnya, penyedia hosting dapat mencatat log teknis standar (misalnya alamat IP, waktu, dan alamat yang diminta) untuk keperluan operasional dan keamanan.</li>
 </ul>
+<h2>Kunci Brave milikmu</h2>
+<p>Kalau kamu mengisi kunci Brave Search API, kunci dan pertanyaanmu dikirim ke server noodslyc pada setiap pencarian, lalu diteruskan ke Brave. Server tidak menyimpan dan tidak mencatat kunci itu, dan responsnya tidak disimpan. Kuota dan biaya Brave menjadi tanggunganmu, dan data pencarianmu tunduk pada kebijakan privasi Brave.</p>
 <h2>API AI milikmu</h2>
-<p>Kunci API tidak melewati server noodslyc. Browsermu mengirim langsung ke penyedia AI yang kamu pilih. Teks yang dirangkum (potongan sumber atau isi halaman) ikut terkirim ke penyedia itu dan tunduk pada kebijakan privasi mereka. Gunakan kunci yang memiliki batas biaya, dan hapus kunci dari Pengaturan bila tidak dipakai.</p>
+<p>Kunci API AI tidak melewati server noodslyc. Browsermu mengirim langsung ke penyedia AI yang kamu pilih. Teks yang dirangkum (potongan sumber atau isi halaman), beserta nama, kepribadian, dan instruksi yang kamu tulis untuk AI, ikut terkirim ke penyedia itu dan tunduk pada kebijakan privasi mereka. Gunakan kunci yang memiliki batas biaya, dan hapus kunci dari Pengaturan bila tidak dipakai.</p>
 <h2>Layanan pihak ketiga</h2>
 <ul>
 <li><strong>Wikipedia (Wikimedia Foundation)</strong> menerima pertanyaan yang dicari.</li>
+<li><strong>Stack Exchange, Hacker News (Algolia), dan OpenAlex</strong> menerima pertanyaan yang relevan dengan topiknya.</li>
+<li><strong>Brave</strong>, bila kamu memakai kunci Brave.</li>
 <li><strong>Vercel</strong> menjadi tempat hosting situs ini.</li>
 <li><strong>Google Fonts</strong> menyediakan huruf Outfit, sehingga browsermu memuatnya dari server Google.</li>
 <li><strong>Penyedia AI pilihanmu</strong>, bila kamu memakai fitur rangkuman.</li>
