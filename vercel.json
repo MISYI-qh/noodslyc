@@ -3,7 +3,29 @@
   "headers": [
     {
       "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/tentang",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
+      "source": "/privasi",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/ketentuan",
+      "destination": "/terms",
+      "permanent": true
     }
   ]
 }
