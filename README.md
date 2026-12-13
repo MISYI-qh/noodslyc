@@ -26,6 +26,8 @@ Jawaban masih ekstraktif (diambil langsung dari teks sumber, tidak dikarang). Pe
 
 - `index.html` — tampilan chat (hanya teks), riwayat dan pengaturan disimpan di perangkat (localStorage)
 - `api/cari.js` — pencarian Wikipedia (jawaban + sumber)
+- `lib/peringkat.js` — algoritma penyaring dan pengurut hasil (dipakai di server dan browser)
+- `searxng/` — cara memasang SearXNG milik noodslyc di VPS (aktif lewat variabel `SEARXNG_URL` dan `SEARXNG_KEY`)
 - `api/mesin.js` — meneruskan pencarian ke Brave/Tavily/Serper/SearXNG dengan kunci atau alamat milik pengguna (tidak disimpan)
 - `api/baca.js` — peramban bawaan (mode baca halaman web)
 - `tentang.html`, `privasi.html`, `ketentuan.html` — halaman informasi

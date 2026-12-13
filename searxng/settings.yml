@@ -1,0 +1,23 @@
+# Pengaturan SearXNG untuk noodslyc.
+# Hanya memakai pengaturan bawaan, ditambah: format JSON aktif (dibutuhkan noodslyc).
+use_default_settings: true
+
+general:
+  instance_name: "noodslyc-search"
+  enable_metrics: false
+
+server:
+  # secret_key diisi lewat variabel SEARXNG_SECRET (lihat .env)
+  limiter: false          # instance ini dilindungi kunci di Caddyfile, bukan untuk umum
+  image_proxy: false
+
+search:
+  safe_search: 0
+  default_lang: "id"
+  formats:
+    - html
+    - json
+
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 8.0

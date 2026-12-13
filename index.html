@@ -241,7 +241,7 @@
 
     <section class="blok">
       <h3>API AI sendiri (opsional)</h3>
-      <p class="bantu">Isi kalau mau jawaban dan halaman web dirangkum oleh AI. AI-nya otomatis diberi tahu apa itu noodslyc, dan kamu bisa memberinya nama sendiri. Kunci disimpan hanya di perangkat ini dan dikirim langsung dari browsermu ke penyedia AI, tidak lewat server noodslyc. Pakai kunci yang punya batas biaya.</p>
+      <p class="bantu">Isi kalau mau jawaban dan halaman web dirangkum oleh AI. AI-nya otomatis diberi tahu apa itu noodslyc, bisa diajak ngobrol (ia memutuskan sendiri kapan perlu mencari), dan kamu bisa memberinya nama sendiri. Satu pesan bisa memakai 1 sampai 2 panggilan ke API-mu. Kunci disimpan hanya di perangkat ini dan dikirim langsung dari browsermu ke penyedia AI, tidak lewat server noodslyc. Pakai kunci yang punya batas biaya.</p>
       <div class="isian">
         <label for="aiPenyedia">Jenis API</label>
         <select id="aiPenyedia">
@@ -287,7 +287,7 @@
         <label for="aiKunci">Kunci API</label>
         <input type="password" id="aiKunci" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
-      <label class="centang"><input type="checkbox" id="aiPakai" checked><span>Rangkum jawaban dengan AI</span></label>
+      <label class="centang"><input type="checkbox" id="aiPakai" checked><span>Pakai AI untuk mengobrol dan merangkum</span></label>
       <div class="aksi">
         <button type="button" class="tombol utama" id="aiSimpan">Simpan</button>
         <button type="button" class="tombol" id="aiHapus">Hapus kunci</button>
@@ -307,6 +307,7 @@
   </div>
 </section>
 
+<script src="/lib/peringkat.js"></script>
 <script>
 (function () {
   var KUNCI = 'noodslyc:riwayat:v1';
@@ -356,19 +357,20 @@
   function aiSiap() { return !!(set.ai.key && set.ai.model && (set.ai.provider === 'anthropic' || set.ai.base)); }
 
   /* ---------- AI milik pengguna ---------- */
-  function panggilAI(sistem, pengguna) {
+  function panggilAI(sistem, pesan) {
+    if (typeof pesan === 'string') pesan = [{ role: 'user', content: pesan }];
     var c = set.ai, req;
     if (c.provider === 'anthropic') {
       req = fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: c.model, max_tokens: 800, system: sistem, messages: [{ role: 'user', content: pengguna }] })
+        body: JSON.stringify({ model: c.model, max_tokens: 800, system: sistem, messages: pesan })
       });
     } else {
       req = fetch(c.base.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + c.key },
-        body: JSON.stringify({ model: c.model, max_tokens: 800, messages: [{ role: 'system', content: sistem }, { role: 'user', content: pengguna }] })
+        body: JSON.stringify({ model: c.model, max_tokens: 800, messages: [{ role: 'system', content: sistem }].concat(pesan) })
       });
     }
     return req.then(function (r) {
@@ -393,10 +395,16 @@
     if (!g && !i) return '';
     return ' Gaya dari pemilikmu (ikuti selama tidak bertentangan dengan aturan sumber di atas):' + (g ? ' kepribadian: ' + g + '.' : '') + (i ? ' instruksi tambahan: ' + i : '');
   }
-  function ringkasJawaban(pertanyaan, sumber) {
-    var s = identitas() + 'Jawab pertanyaan pengguna dalam bahasa Indonesia, singkat dan jelas, HANYA berdasarkan sumber bernomor di bawah. Akhiri tiap kalimat yang memakai sumber dengan nomornya, misalnya [1]. Kalau sumber tidak cukup, katakan terus terang.' + ATURAN + gayaPengguna();
-    var u = 'Pertanyaan: ' + pertanyaan + '\n\nSumber:\n' + sumber.map(function (x, i) { return '[' + (i + 1) + '] ' + x.title + ': ' + String(x.text).slice(0, 700); }).join('\n\n');
-    return panggilAI(s, u);
+  function sumberTeks(sumber) {
+    return sumber.map(function (x, i) { return '[' + (i + 1) + '] ' + x.title + ': ' + String(x.text).slice(0, 700); }).join('\n\n');
+  }
+  function ringkasJawaban(pertanyaan, sumber, riwayat, kueri) {
+    var s = identitas() + 'Jawab pertanyaan pengguna dalam bahasa Indonesia, singkat dan jelas, HANYA berdasarkan sumber bernomor di bawah. Akhiri tiap kalimat yang memakai sumber dengan nomornya, misalnya [1]. Abaikan sumber yang tidak berhubungan dengan pertanyaan. Kalau sumber tidak cukup, katakan terus terang. Percakapan sebelumnya (kalau ada) hanya untuk konteks.' + ATURAN + gayaPengguna();
+    var u = 'Pertanyaan: ' + pertanyaan + (kueri && kueri !== pertanyaan ? ' (dicari dengan kata kunci: ' + kueri + ')' : '') + '\n\nSumber:\n' + sumberTeks(sumber);
+    return panggilAI(s, (riwayat || []).concat([{ role: 'user', content: u }]));
+  }
+  function sistemRouter() {
+    return identitas() + 'Kamu bisa mencari di sumber terbuka lewat noodslyc. Aturan: (1) Kalau pengguna meminta fakta, definisi, data, berita, atau hal yang perlu sumber, balas HANYA satu baris berbentuk "CARI: <kata kunci>" dengan kata kunci singkat dan mandiri (tanpa kata ganti; sebut nama yang dimaksud dari konteks percakapan), tanpa kalimat tambahan apa pun. (2) Kalau ini obrolan biasa (sapaan, terima kasih, minta penjelasan ulang, contoh, ringkasan, terjemahan, perubahan gaya atas jawaban sebelumnya, atau pertanyaan tentang dirimu atau noodslyc), jawab langsung dalam bahasa Indonesia tanpa mencari. Jangan mengarang fakta; kalau ragu, pilih mencari.' + gayaPengguna();
   }
   function ringkasHalaman(judul, teks) {
     var s = identitas() + 'Rangkum halaman web berikut dalam bahasa Indonesia: satu kalimat inti, lalu 3 sampai 5 poin penting. Hanya pakai isi halaman; jangan menambah fakta.' + ATURAN + gayaPengguna();
@@ -462,14 +470,14 @@
     }
     r.answer.split(/\n\n/).forEach(function (t) { b.appendChild(paragrafDenganRujukan(t, r.sources)); });
     var ol = el('ol', 'sumber');
-    r.sources.forEach(function (s, i) {
+    (r.sources || []).forEach(function (s, i) {
       var li = el('li'), a = el('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.appendChild(el('span', 'no', String(i + 1)));
       var isi = el('span');
       isi.appendChild(el('span', 'judul', s.title)); isi.appendChild(document.createElement('br')); isi.appendChild(el('span', 'asal', s.host + (s.via ? ' \u00b7 ' + s.via : '')));
       a.appendChild(isi); li.appendChild(a); ol.appendChild(li);
     });
-    b.appendChild(ol);
+    if (ol.childNodes.length) b.appendChild(ol);
     if (r.info) b.appendChild(el('p', 'info', r.info));
     return b;
   }
@@ -575,41 +583,92 @@
       return;
     }
 
+    function setStatus(t) { teksStatus.nodeValue = t; }
+    function ekstraktifDari(sumber) {
+      var atas = (sumber[0] && sumber[0].skor) || 0, bag = [];
+      sumber.forEach(function (x, i) { if (bag.length < 4 && (i === 0 || !atas || (x.skor || 0) >= atas * 0.5)) bag.push(x.text + ' [' + (i + 1) + ']'); });
+      return bag.join('\n\n');
+    }
+    function finalisasi(h, kueri, riwayat, extra) {
+      if (!h.sumber.length) {
+        if (h.semuaGagal) return selesai({ ok: false, judul: 'Pencarian belum berhasil', text: h.err || 'Terjadi kesalahan. Coba lagi.' });
+        return selesai({ ok: false, judul: 'Belum ada jawaban', text: 'Belum ada jawaban untuk ini di sumber yang tersedia. Coba kata kunci lain.' });
+      }
+      var detik = (h.ms / 1000).toFixed(1).replace('.', ',');
+      var bagian = ['Dicari dari ' + h.mesin.join(', ') + ' dalam ' + detik + ' detik' + (h.cached ? ' (sumber terbuka dari simpanan)' : '')]
+        .concat(kueri !== teks ? ['kata kunci: ' + kueri] : [])
+        .concat(h.catatan.map(function (x) { return String(x).replace(/\.$/, ''); }))
+        .concat(extra || []);
+      var ekstraktif = ekstraktifDari(h.sumber);
+      if (set.ai.pakai && aiSiap()) {
+        setStatus('Menyusun jawaban');
+        return ringkasJawaban(teks, h.sumber, riwayat, kueri)
+          .then(function (jawab) { selesai({ ok: true, answer: jawab, sources: h.sumber, info: bagian.concat('dirangkum ' + namaAI()).join(' \u00b7 ') }); })
+          .catch(function (e) { selesai({ ok: true, answer: ekstraktif, sources: h.sumber, info: bagian.concat('rangkuman AI gagal (' + e.message + '), menampilkan teks sumber').join(' \u00b7 ') }); });
+      }
+      selesai({ ok: true, answer: ekstraktif, sources: h.sumber, info: bagian.join(' \u00b7 ') });
+    }
+    function gagalUmum() { selesai({ ok: false, judul: 'Terjadi kesalahan', text: 'Coba lagi sebentar.' }); }
+
+    if (!(set.ai.pakai && aiSiap())) {
+      setStatus('Lagi mencari');
+      return cariSumber(teks, setStatus).then(function (h) { finalisasi(h, teks, null); }).catch(gagalUmum);
+    }
+
+    // Mode ngobrol: AI memutuskan apakah perlu mencari, lalu menjawab dengan konteks percakapan.
+    var riwayat = riwayatUntukAI(c);
+    setStatus('Berpikir');
+    panggilAI(sistemRouter(), riwayat.concat([{ role: 'user', content: teks }])).then(function (balas) {
+      var m = /^\s*CARI:\s*(.+)/i.exec(balas);
+      if (!m) return selesai({ ok: true, type: 'obrolan', answer: balas, sources: [], info: 'Dijawab ' + namaAI() + ' tanpa mencari' });
+      var kueri = m[1].split('\n')[0].replace(/^["'`]+|["'`]+$/g, '').trim().slice(0, 200) || teks;
+      return cariSumber(kueri, setStatus).then(function (h) { finalisasi(h, kueri, riwayat); });
+    }, function (e) {
+      return cariSumber(teks, setStatus).then(function (h) { finalisasi(h, teks, null, [namaAI() + ' belum bisa dipakai (' + e.message + '), memakai pencarian biasa']); });
+    }).catch(gagalUmum);
+  }
+
+  function riwayatUntukAI(c) {
+    var out = [];
+    c.msgs.slice(-6).forEach(function (m) {
+      out.push({ role: 'user', content: String(m.q).slice(0, 600) });
+      var r = m.r, t = '';
+      if (r.ok) {
+        if (r.type === 'halaman') t = '(membuka halaman: ' + r.title + ')' + (r.ringkasan ? ' Rangkuman: ' + r.ringkasan : '');
+        else if (r.type === 'buka') t = '(dibuka di ' + r.mesin + ')';
+        else t = String(r.answer || '');
+      } else t = '(gagal: ' + (r.text || '') + ')';
+      out.push({ role: 'assistant', content: t.slice(0, 1200) || '(kosong)' });
+    });
+    return out;
+  }
+
+  // Cari ke sumber terbuka + mesin milik pengguna, lalu saring dan urutkan dengan algoritma noodslyc.
+  function cariSumber(kueri, setStatus) {
     var t0 = Date.now();
     var daftarSumber = Object.keys(set.sumber).filter(function (k) { return set.sumber[k]; }).join(',') || 'wiki';
     var aktif = mesinAktif();
-    teksStatus.nodeValue = aktif.length ? 'Lagi mencari di sumber terbuka dan mesin pilihanmu' : 'Lagi mencari';
-    var kerja = [ambilJson('/api/cari?q=' + encodeURIComponent(teks) + '&s=' + encodeURIComponent(daftarSumber))];
+    setStatus(aktif.length ? 'Lagi mencari di sumber terbuka dan mesin pilihanmu' : 'Lagi mencari');
+    var kerja = [ambilJson('/api/cari?q=' + encodeURIComponent(kueri) + '&s=' + encodeURIComponent(daftarSumber))];
     aktif.forEach(function (m) {
-      var h = {};
-      if (m.jenis === 'url') h['x-mesin-url'] = set.mesinKu[m.id].url; else h['x-mesin-key'] = set.mesinKu[m.id].key;
-      kerja.push(ambilJson('/api/mesin?p=' + m.id + '&q=' + encodeURIComponent(teks), { headers: h }));
+      var hd = {};
+      if (m.jenis === 'url') hd['x-mesin-url'] = set.mesinKu[m.id].url; else hd['x-mesin-key'] = set.mesinKu[m.id].key;
+      kerja.push(ambilJson('/api/mesin?p=' + m.id + '&q=' + encodeURIComponent(kueri), { headers: hd }));
     });
-    Promise.all(kerja).then(function (h) {
-      var c = h[0], sumber = [], mesin = [], catatan = [], cached = false, tambahan = [];
-      if (c.ok && c.j.found) { sumber = c.j.sources.slice(0, 7); mesin = c.j.engines.slice(); cached = !!c.j.cached; (c.j.notes || []).forEach(function (n) { catatan.push(n); }); }
-      else if (!c.ok) catatan.push(c.j.error || 'Pencarian sumber terbuka gagal');
+    return Promise.all(kerja).then(function (h) {
+      var c0 = h[0], gabungan = [], catatan = [], cached = false, adaMesin = false;
+      if (c0.ok && c0.j.found) { gabungan = c0.j.sources.slice(); cached = !!c0.j.cached; (c0.j.notes || []).forEach(function (n) { catatan.push(n); }); }
+      else if (!c0.ok) catatan.push(c0.j.error || 'Pencarian sumber terbuka gagal');
       for (var i = 1; i < h.length; i++) {
         var br = h[i], m = aktif[i - 1];
-        if (br.ok && br.j.results && br.j.results.length) { tambahan = tambahan.concat(br.j.results.slice(0, 3)); mesin.push(m.nama.split(' (')[0]); }
-        else if (!br.ok) catatan.push(m.nama.split(' (')[0] + ': ' + (br.j.error || 'gagal'));
+        if (br.ok && br.j.results && br.j.results.length) {
+          adaMesin = true;
+          br.j.results.slice(0, 4).forEach(function (x, urut) { var y = {}; for (var k in x) y[k] = x[k]; y.rank = urut; gabungan.push(y); });
+        } else if (!br.ok) catatan.push(m.nama.split(' (')[0] + ': ' + (br.j.error || 'gagal'));
       }
-      sumber = sumber.concat(tambahan).slice(0, 12);
-      if (!sumber.length) {
-        if (!c.ok && !tambahan.length) return selesai({ ok: false, judul: 'Pencarian belum berhasil', text: (c.j && c.j.error) || 'Terjadi kesalahan. Coba lagi.' });
-        return selesai({ ok: false, judul: 'Belum ada jawaban', text: 'Belum ada jawaban untuk ini di sumber yang tersedia. Coba kata kunci lain.' });
-      }
-      var detik = ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',');
-      var bagian = ['Dicari dari ' + mesin.join(', ') + ' dalam ' + detik + ' detik' + (cached ? ' (sumber terbuka dari simpanan)' : '')]
-        .concat(catatan.map(function (x) { return String(x).replace(/\.$/, ''); }));
-      var ekstraktif = sumber.map(function (x, i) { return x.text + ' [' + (i + 1) + ']'; }).join('\n\n');
-      if (set.ai.pakai && aiSiap()) {
-        teksStatus.nodeValue = 'Merangkum dengan ' + namaAI();
-        return ringkasJawaban(teks, sumber)
-          .then(function (jawab) { selesai({ ok: true, answer: jawab, sources: sumber, info: bagian.concat('dirangkum ' + namaAI()).join(' \u00b7 ') }); })
-          .catch(function (e) { selesai({ ok: true, answer: ekstraktif, sources: sumber, info: bagian.concat('rangkuman AI gagal (' + e.message + '), menampilkan teks sumber').join(' \u00b7 ') }); });
-      }
-      selesai({ ok: true, answer: ekstraktif, sources: sumber, info: bagian.join(' \u00b7 ') });
+      var sumber = window.Peringkat ? window.Peringkat.urutkan(kueri, gabungan, { maks: 10 }) : gabungan.slice(0, 10);
+      var mesin = []; sumber.forEach(function (x) { if (x.via && mesin.indexOf(x.via) < 0) mesin.push(x.via); });
+      return { sumber: sumber, mesin: mesin, catatan: catatan, cached: cached, ms: Date.now() - t0, semuaGagal: !c0.ok && !adaMesin, err: c0.j && c0.j.error };
     });
   }
 

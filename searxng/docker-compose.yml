@@ -1,0 +1,27 @@
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - SEARXNG_HOST=${SEARXNG_HOST}
+      - SEARXNG_KEY=${SEARXNG_KEY}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - searxng
+
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      - SEARXNG_SECRET=${SEARXNG_SECRET}
+      - SEARXNG_BASE_URL=https://${SEARXNG_HOST}/
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml
+
+volumes:
+  caddy_data:

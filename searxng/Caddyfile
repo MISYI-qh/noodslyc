@@ -1,0 +1,6 @@
+# HTTPS otomatis. Hanya permintaan dengan kunci yang benar yang diteruskan ke SearXNG.
+{$SEARXNG_HOST} {
+	@salah not header X-Noodslyc-Key {$SEARXNG_KEY}
+	respond @salah 403
+	reverse_proxy searxng:8080
+}

@@ -3,13 +3,14 @@
 // Prinsip: cache dulu, User-Agent jujur, jeda antar permintaan per situs, berhenti kalau dibatasi.
 
 const { dekode, tanpaHtml, potong } = require('./_util');
+const Peringkat = require('../lib/peringkat.js');
 
 const UA = 'noodslyc/0.2 (https://noodslyc.my.id; https://github.com/MISYI-qh/noodslyc)';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 jam
 const CACHE_MAX = 500;
 const MIN_GAP_MS = 250; // jeda minimum antar permintaan ke situs yang sama
 const JEDA_KHUSUS = { 'export.arxiv.org': 3000 }; // arXiv meminta 1 permintaan per 3 detik
-const MAKS_SUMBER = 8;
+const MAKS_SUMBER = 6;
 
 const cache = new Map();
 const giliran = new Map();
@@ -198,6 +199,24 @@ async function npmpaket(q) {
     }));
 }
 
+// SearXNG milik noodslyc sendiri: aktif hanya kalau SEARXNG_URL diisi di pengaturan hosting.
+async function searxngBawaan(q) {
+  const dasar = (process.env.SEARXNG_URL || '').replace(/\/+$/, '');
+  if (!dasar) return [];
+  const p = new URLSearchParams({ q, format: 'json', language: 'id' });
+  const headers = process.env.SEARXNG_KEY ? { 'X-Noodslyc-Key': process.env.SEARXNG_KEY } : {};
+  const d = await politeFetch(dasar + '/search?' + p, { headers });
+  return (d.results || [])
+    .filter((r) => r.title && /^https?:\/\//.test(r.url || ''))
+    .map((r) => {
+      let host = '';
+      try { host = new URL(r.url).hostname; } catch (e) {}
+      return { title: tanpaHtml(r.title), url: r.url, host, via: 'SearXNG', text: potong(tanpaHtml(r.content || ''), 400) };
+    })
+    .filter((r) => r.text)
+    .slice(0, 5);
+}
+
 /* ---------- pemilihan sumber ---------- */
 
 const KODE = /\b(error|bug|exception|python|javascript|typescript|java|kotlin|swift|rust|golang|css|html|sql|react|node|nodejs|npm|git|github|docker|linux|api|json|regex|function|fungsi|kode|coding|pemrograman|programming|framework|library|compile|android|flutter|database|stack\s?trace)\b/;
@@ -210,9 +229,10 @@ const BUKU = /\b(buku|novel|penulis|pengarang|book|author|isbn|penerbit)\b/;
 const PAKET = /\b(npm|package|paket|pustaka|library|nodejs|node\.js|react|vue|express)\b/;
 
 const SEMUA = ['wiki', 'mg', 'so', 'hn', 'oa', 'ax', 'pm', 'ol', 'npm'];
+const ADA_SEARXNG = () => !!process.env.SEARXNG_URL;
 const NAMA = {
   wiki: 'Wikipedia', mg: 'Marginalia', so: 'Stack Overflow', hn: 'Hacker News', oa: 'OpenAlex',
-  ax: 'arXiv', pm: 'Europe PMC', ol: 'Open Library', npm: 'npm',
+  ax: 'arXiv', pm: 'Europe PMC', ol: 'Open Library', npm: 'npm', sx: 'SearXNG',
 };
 
 function pilihSumber(q, diminta) {
@@ -228,6 +248,7 @@ function pilihSumber(q, diminta) {
   if (aktif.has('pm') && SEHAT.test(kecil)) tugas.push(['pm', europepmc]);
   if (aktif.has('ol') && BUKU.test(kecil)) tugas.push(['ol', openlibrary]);
   if (aktif.has('npm') && PAKET.test(kecil)) tugas.push(['npm', npmpaket]);
+  if (ADA_SEARXNG()) tugas.push(['sx', searxngBawaan]);
   if (!tugas.length) tugas.push(['wiki', wikipedia]);
   return tugas;
 }
@@ -235,7 +256,8 @@ function pilihSumber(q, diminta) {
 // Buang aksara yang tidak punya font di kebanyakan HP (Jawa, Bali, Sunda) supaya tidak tampil kotak-kotak.
 function bersih(t) {
   return t
-    .replace(/[\uA980-\uA9DF\u1B00-\u1B7F\u1B80-\u1BBF]+/g, '')
+    .replace(/[\uA980-\uA9DF\u1B00-\u1B7F\u1B80-\u1BBF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]+/g, '')
+    .replace(/\b(?:Hanzi|Hanja|Kanji|Hangul|Aksara [A-Za-z]+)\s*:\s*[;,]?\s*/g, '')
     .replace(/\(\s*[,;]\s*/g, '(')
     .replace(/\(\s*\)/g, '')
     .replace(/\s+([,.;:)])/g, '$1')
@@ -272,14 +294,13 @@ module.exports = async function handler(req, res) {
   const tugas = pilihSumber(q, diminta.length ? diminta : SEMUA);
   const hasil = await Promise.allSettled(tugas.map(([, fn]) => fn(q)));
 
-  const sumber = [];
-  const mesin = [];
+  const kandidat = [];
   let dibatasi = false;
   let berhasilAda = false;
   hasil.forEach((h, i) => {
     if (h.status === 'fulfilled') {
       berhasilAda = true;
-      if (h.value.length) { mesin.push(NAMA[tugas[i][0]]); sumber.push(...h.value); }
+      h.value.forEach((x, urut) => kandidat.push({ ...x, rank: urut }));
     } else if (h.reason && h.reason.code === 'rate_limited') {
       dibatasi = true;
     }
@@ -292,7 +313,9 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const terpilih = sumber.slice(0, MAKS_SUMBER);
+  // Algoritma sendiri: buang yang tidak nyambung dengan pertanyaan, urutkan dari yang paling cocok.
+  const terpilih = Peringkat.urutkan(q, kandidat, { maks: MAKS_SUMBER });
+  const mesin = [...new Set(terpilih.map((x) => x.via))];
   if (terpilih.length === 0) {
     res.status(200).json({
       q, answer: '', sources: [], found: false, engines: tugas.map(([k]) => NAMA[k]),
@@ -311,5 +334,6 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.pilihSumber = pilihSumber;
+module.exports.bersih = bersih;
 module.exports.susunAbstrak = susunAbstrak;
 module.exports.ambilTag = ambilTag;
